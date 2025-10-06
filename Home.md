@@ -106,7 +106,7 @@ void handleScan();           // Escanea redes WiFi cercanas
 void clearCredentials();     // Borra credenciales guardadas
 
 
-# 🧱 Arquitectura del sistema
+### 🧱 Arquitectura del sistema
 
                 ┌────────────────────┐
                 │     Usuario        │
@@ -132,7 +132,10 @@ void clearCredentials();     // Borra credenciales guardadas
 
 
 
-![Diagrama de conexión](https://github.com/PabloBoada03/ESP32_AP/blob/main/IoT_AP.png)
+<p align="center">
+  <img src="[https://github.com/PabloBoada03/ESP32_AP/blob/main/IoT_AP.png](https://github.com/PabloBoada03/ESP32_AP/blob/main/IoT_AP.png)" alt="Diagrama" width="400">
+</p>
+
 
 
 ⚡ Validación funcional
