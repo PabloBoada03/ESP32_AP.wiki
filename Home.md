@@ -1,7 +1,9 @@
 # 🛰️ Proyecto: Access Point IoT
 
-**Autor:** Pablo Boada Rozo , Cristian Manuel Castañeda, Santiago Prieto \n
+**Autor:** Pablo Boada Rozo , Cristian Manuel Castañeda, Santiago Prieto 
+
 **Curso:** Internet of Things (IoT) – Universidad de La Sabana  
+
 **Fecha:** Octubre de 2025  
 
 ---
