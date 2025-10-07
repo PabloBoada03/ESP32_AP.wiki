@@ -1,170 +1,249 @@
-# 📶 Proyecto: Aprovisionamiento de red WiFi con ESP32
+# 🌐 Proyecto IoT – Aprovisionamiento Dinámico de Red WiFi con ESP32
 
-**Autor:** Pablo Boada Rozo, Cristian Castañeda, Santiago Prieto  
-**Curso:** Internet of Things (IoT) – Universidad de La Sabana  
-**Profesor:** Fabián Parra  
-**Fecha de entrega:** 06 de octubre de 2025  
+## 📘 Descripción general
+
+Este proyecto implementa un sistema IoT basado en **ESP32** que permite configurar de forma **dinámica la red WiFi**, sin necesidad de reprogramar el dispositivo.  
+Cuando el ESP32 no tiene credenciales guardadas, crea un **punto de acceso (AP)** con una interfaz web local (portal cautivo).  
+Desde esa página, el usuario puede ingresar el **SSID** y la **contraseña** de su red doméstica.  
+
+Una vez guardadas las credenciales en memoria no volátil (**SPIFFS**), el ESP32 se reinicia y se conecta automáticamente a la red configurada.
 
 ---
 
 ## 🎯 Objetivo del proyecto
 
-Diseñar e implementar una solución IoT basada en **ESP32** que permita la **configuración dinámica de red WiFi sin necesidad de reprogramar el dispositivo**, cumpliendo con los principios de diseño, documentación técnica y validación funcional.
+> Diseñar e implementar una solución IoT que permita al usuario configurar la red WiFi del ESP32 sin depender de la reprogramación, garantizando una experiencia amigable y confiable.
 
 ---
 
-## 🧩 Descripción general
+## ⚙️ Flujo de funcionamiento
 
-El sistema permite configurar las credenciales WiFi (SSID y contraseña) mediante una **interfaz web local**.  
-Una vez guardadas, el ESP32 se conecta automáticamente a la red configurada y almacena la información en **memoria no volátil (NVS)**.  
-
-Si el dispositivo no puede conectarse o no tiene credenciales guardadas, inicia un **Access Point (AP)** con un **portal cautivo**, donde el usuario puede ingresar las nuevas credenciales.
-
----
-
-## ⚙️ Funcionamiento del sistema
-
-| Estado del dispositivo | Descripción |
-|------------------------|--------------|
-| **Modo STA (cliente)** | Si el ESP32 tiene credenciales guardadas, intenta conectarse automáticamente a la red WiFi. |
-| **Modo AP (Access Point)** | Si no tiene credenciales o la conexión falla tras 15 segundos, crea un punto de acceso llamado `ESP32-Provision`. |
-| **Portal cautivo / Web local** | El usuario accede a `192.168.4.1` para configurar SSID y contraseña. |
-| **Reinicio automático** | Una vez guardadas las credenciales, el ESP32 se reinicia y se conecta a la red configurada. |
-| **Reset de configuración** | Desde la interfaz web o por monitor serial se puede borrar la configuración guardada y volver al modo AP. |
-
----
-
-## 🖥️ Interfaz web de configuración
-
-Cuando el dispositivo está en modo AP, se puede acceder a:
-
-**URL:** `http://192.168.4.1`
-
-**Interfaz:**
-- Formulario para ingresar SSID y contraseña.
-- Botón para escanear redes disponibles.
-- Botón para guardar credenciales.
-- Botón para resetear la configuración WiFi.
+1. **Inicio del ESP32**
+   - El dispositivo revisa si hay credenciales guardadas en **SPIFFS**.
+2. **Modo AP (sin credenciales)**
+   - Si no las encuentra, activa un punto de acceso llamado **ESP32_Config**.
+   - Inicia un **servidor web local** en `192.168.4.1`.
+   - El usuario se conecta desde su teléfono o laptop a esta red.
+3. **Portal cautivo**
+   - Se muestra una página web donde el usuario puede ingresar:
+     - Nombre de la red WiFi (SSID)
+     - Contraseña
+4. **Guardado de credenciales**
+   - Los datos se almacenan en SPIFFS (`/wifi.json`).
+5. **Reinicio automático**
+   - El ESP32 reinicia y trata de conectarse a la red configurada.
+6. **Modo estación (STA)**
+   - Si la conexión es exitosa, el sistema queda listo para operar en red.
+7. **Borrado de credenciales**
+   - Se puede realizar:
+     - Desde un botón físico conectado a un pin digital.
+     - Desde una opción en la interfaz web.
 
 ---
 
-## 📡 Endpoints REST implementados
+## 📊 Diagrama de flujo
 
-| Método | URL | Descripción | Payload | Respuesta JSON |
-|--------|-----|--------------|----------|----------------|
-| **GET** | `/api/status` | Retorna el estado actual del WiFi (modo AP o STA). | - | `{ "connected": true, "ssid": "MiRed", "ip": "192.168.0.10" }` |
-| **POST** | `/api/credentials` | Recibe SSID y contraseña para guardarlos en memoria. | `{ "ssid": "MiRed", "password": "12345678" }` | `{ "result": "ok", "restarting": true }` |
-| **POST** | `/api/reset` | Elimina credenciales guardadas y reinicia el dispositivo. | - | `{ "result": "ok", "restarting": true }` |
-| **GET** | `/scan` | Escanea y devuelve redes WiFi disponibles. | - | `[{"ssid":"Red1","rssi":-70,"enc":4},{"ssid":"Red2","rssi":-60,"enc":2}]` |
-
-> 📦 **Headers comunes:**  
-> `Content-Type: application/json`  
+![Diagrama de flujo del aprovisionamiento WiFi](images/diagrama_flujo.png)
 
 ---
 
-## 🧪 Colección Postman
+## 🧱 Conexión física del ESP32
 
-Se adjunta una colección Postman con los siguientes endpoints:
-- **GET** `/api/status`
-- **POST** `/api/credentials`
-- **POST** `/api/reset`
-- **GET** `/scan`
+<img src="images/conexion_esp32.jpg" alt="Conexión del ESP32 con botón de borrado" width="500">
 
-**Archivo:** `ESP32_WiFi_Provisioning.postman_collection.json`
-
-Cada petición incluye ejemplos de payloads y respuestas esperadas para verificación.
+**Componentes:**
+- ESP32 DevKit
+- Botón táctil o pulsador conectado a **GPIO 0**
+- Fuente de alimentación 5V
+- (Opcional) LED indicador de estado
 
 ---
 
-## 🔄 Timeout y reset manual
+## 💻 Código implementado
 
-### ⏱ Timeout de conexión
-- El ESP32 intenta conectarse por **15 segundos** con las credenciales guardadas.
-- Si no lo logra, cambia automáticamente a **modo Access Point (AP)**.
-
-### 🧹 Borrado de credenciales
-- **Desde la web:** botón “Resetear credenciales” en la interfaz.  
-- **Desde el monitor serial:** al iniciar, se muestra el mensaje  
-Presione 'r' para borrar las credenciales guardadas.
-Si el usuario escribe `r`, el dispositivo limpia la memoria NVS y reinicia en modo AP.
-
----
-
-## 💾 Estructura del código
-
-**Archivo principal:** `wifi_provisioning.ino`
-
-### Principales funciones:
 ```cpp
-void startAP();              // Inicia el modo Access Point
-void startSTAWeb();          // Inicia servidor web en modo cliente
-void handleRoot();           // Muestra la página HTML
-void handleApiCredentials(); // Maneja POST de credenciales
-void handleApiStatus();      // Devuelve estado WiFi en JSON
-void handleApiReset();       // Resetea configuración WiFi
-void handleScan();           // Escanea redes WiFi cercanas
-void clearCredentials();     // Borra credenciales guardadas
+#include <WiFi.h>
+#include <WebServer.h>
+#include <SPIFFS.h>
+#include <ArduinoJson.h>
 
+#define BUTTON_PIN 0  // Botón físico para borrar credenciales
 
-### 🧱 Arquitectura del sistema
+WebServer server(80);
+String ssid, password;
 
-                ┌────────────────────┐
-                │     Usuario        │
-                │ (Smartphone / PC)  │
-                └───────┬────────────┘
-                        │ WiFi (192.168.4.1)
-                        ▼
-                ┌────────────────────┐
-                │    ESP32 (AP)      │
-                │ WebServer + DNS    │
-                ├────────────────────┤
-                │  /api/credentials  │
-                │  /api/status       │
-                │  /api/reset        │
-                │  /scan             │
-                └────────┬───────────┘
-                         │
-                         ▼
-                ┌────────────────────┐
-                │    Red WiFi        │
-                │ (configurada)      │
-                └────────────────────┘
+void setup() {
+  Serial.begin(115200);
+  pinMode(BUTTON_PIN, INPUT_PULLUP);
 
+  if (!SPIFFS.begin(true)) {
+    Serial.println("Error al montar SPIFFS");
+    return;
+  }
 
+  // Verificar si se presionó el botón al iniciar
+  if (digitalRead(BUTTON_PIN) == LOW) {
+    Serial.println("Borrando credenciales...");
+    SPIFFS.remove("/wifi.json");
+    delay(1000);
+  }
 
-<p align="center">
-  <img src="[https://github.com/PabloBoada03/ESP32_AP/blob/main/IoT_AP.png](https://github.com/PabloBoada03/ESP32_AP/blob/main/IoT_AP.png)" alt="Diagrama" width="400">
-</p>
+  if (!loadCredentials()) {
+    startAPMode(); // Sin credenciales -> Modo AP
+  } else {
+    connectToWiFi(); // Con credenciales -> Intentar conexión
+  }
+}
 
+void loop() {
+  server.handleClient();
+}
 
+bool loadCredentials() {
+  File file = SPIFFS.open("/wifi.json", "r");
+  if (!file) return false;
 
-⚡ Validación funcional
+  StaticJsonDocument<256> doc;
+  DeserializationError error = deserializeJson(doc, file);
+  file.close();
 
-✅ El ESP32 inicia correctamente en modo AP cuando no tiene credenciales.
-✅ Permite configurar SSID y contraseña mediante interfaz web amigable.
-✅ Guarda credenciales en memoria no volátil (Preferences).
-✅ Se reconecta automáticamente tras reinicio.
-✅ Implementa timeout de conexión (15 segundos).
-✅ Permite borrar credenciales por interfaz o por monitor serial.
-✅ Endpoints REST documentados y probados con Postman.
+  if (error) return false;
 
+  ssid = doc["ssid"].as<String>();
+  password = doc["password"].as<String>();
+  return true;
+}
 
-🧰 Requisitos de instalación
-Librerías necesarias
+void saveCredentials(const String &ssid, const String &password) {
+  StaticJsonDocument<256> doc;
+  doc["ssid"] = ssid;
+  doc["password"] = password;
 
-ArduinoJson (Benoît Blanchon)
+  File file = SPIFFS.open("/wifi.json", "w");
+  if (!file) return;
+  serializeJson(doc, file);
+  file.close();
+}
 
-WiFi.h
+void connectToWiFi() {
+  WiFi.mode(WIFI_STA);
+  WiFi.begin(ssid.c_str(), password.c_str());
+  Serial.println("Conectando a WiFi...");
 
-WebServer.h
+  int attempts = 0;
+  while (WiFi.status() != WL_CONNECTED && attempts < 20) {
+    delay(500);
+    Serial.print(".");
+    attempts++;
+  }
 
-DNSServer.h
+  if (WiFi.status() == WL_CONNECTED) {
+    Serial.println("\n✅ Conectado a WiFi!");
+    Serial.println(WiFi.localIP());
+  } else {
+    Serial.println("\n❌ Error al conectar. Iniciando modo AP...");
+    startAPMode();
+  }
+}
 
-Preferences.h
+void startAPMode() {
+  WiFi.mode(WIFI_AP);
+  WiFi.softAP("ESP32_Config", "12345678");
+  Serial.println("Modo AP: Red 'ESP32_Config' activa en 192.168.4.1");
 
-Instalar desde el Gestor de Librerías o con:
+  server.on("/", HTTP_GET, []() {
+    server.send(200, "text/html",
+      "<form action='/save' method='post'>"
+      "<h2>Configuración WiFi</h2>"
+      "SSID: <input name='ssid'><br>"
+      "Password: <input name='password' type='password'><br>"
+      "<input type='submit' value='Guardar'>"
+      "</form>"
+      "<br><a href='/clear'>Borrar credenciales</a>");
+  });
 
-pio lib install "ArduinoJson"
+  server.on("/save", HTTP_POST, []() {
+    ssid = server.arg("ssid");
+    password = server.arg("password");
+    saveCredentials(ssid, password);
+    server.send(200, "text/html",
+      "<h3>✅ Credenciales guardadas.</h3><p>Reiniciando...</p>");
+    delay(2000);
+    ESP.restart();
+  });
 
+  server.on("/clear", HTTP_GET, []() {
+    SPIFFS.remove("/wifi.json");
+    server.send(200, "text/html",
+      "<h3>🗑️ Credenciales borradas. Reiniciando...</h3>");
+    delay(2000);
+    ESP.restart();
+  });
 
+  server.begin();
+  Serial.println("Servidor web iniciado.");
+}
+```
 
+---
+
+## ⚠️ Errores comunes y soluciones
+
+| Error | Causa | Solución |
+|-------|--------|-----------|
+| `ArduinoJson.h: No such file or directory` | Falta la librería ArduinoJson | Instalar desde **Gestor de Librerías → “ArduinoJson” (Benoit Blanchon, versión 6.x)** |
+| `SPIFFS mount failed` | Sistema de archivos no inicializado | Usar `SPIFFS.begin(true)` para formatear si es la primera vez |
+| No se muestra el portal web | No estás conectado al AP del ESP32 | Conectarse a la red **ESP32_Config** y entrar a `http://192.168.4.1` |
+| No guarda credenciales | Error en el archivo JSON | Borrar manualmente `/wifi.json` o usar la opción “Borrar credenciales” |
+
+---
+
+## 🔄 Cómo borrar las credenciales guardadas
+
+Puedes hacerlo de **dos formas**:
+
+### 🧠 1. Desde el portal web
+- Entra a `http://192.168.4.1`
+- Haz clic en el enlace **“Borrar credenciales”**
+- El ESP32 eliminará el archivo `/wifi.json` y se reiniciará.
+
+### 🔘 2. Desde el botón físico
+- Conecta un pulsador entre **GPIO 0** y **GND**.
+- Manténlo presionado mientras el ESP32 se inicia.
+- Se borrará el archivo de configuración y volverá al modo AP.
+
+---
+
+## ✅ Validación del sistema
+
+1. **Prueba 1:** Encender sin credenciales → se activa AP “ESP32_Config”.  
+2. **Prueba 2:** Conectarse y enviar SSID/Password → se guarda `/wifi.json`.  
+3. **Prueba 3:** Reinicio → el ESP32 se conecta automáticamente al WiFi.  
+4. **Prueba 4:** Presionar botón o usar enlace “Borrar credenciales” → archivo eliminado y retorno a modo AP.  
+5. **Prueba 5:** Reinicio posterior → vuelve a AP, listo para nueva configuración.
+
+---
+
+## 📸 Capturas del sistema
+
+### Portal cautivo
+![Portal cautivo ESP32](images/portal_cautivo.png)
+
+### Diagrama de flujo
+![Flujo de funcionamiento](images/diagrama_flujo.png)
+
+### Conexión física
+<img src="images/conexion_esp32.jpg" alt="Conexión física del ESP32" width="500">
+
+---
+
+## 🧠 Conclusión
+
+El proyecto cumple el objetivo de **aprovisionamiento dinámico WiFi en IoT**, evitando la reprogramación del dispositivo y ofreciendo una experiencia de usuario intuitiva mediante un portal local.  
+Su estructura modular y el uso de **SPIFFS + ArduinoJson** garantizan persistencia, compatibilidad y facilidad de mantenimiento.
+
+---
+
+**Autor:** Pablo Boada Rozo, Santiago Prieto, Cristian Castañeda
+**Materia:** Internet of Things – Universidad de La Sabana  
+**Año:** 2025  
