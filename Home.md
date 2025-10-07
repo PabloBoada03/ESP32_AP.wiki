@@ -226,14 +226,8 @@ Puedes hacerlo de **dos formas**:
 
 ## 📸 Capturas del sistema
 
-### Portal cautivo
-![Portal cautivo ESP32](images/portal_cautivo.png)
-
 ### Diagrama de flujo
-![Flujo de funcionamiento](images/diagrama_flujo.png)
-
-### Conexión física
-<img src="images/conexion_esp32.jpg" alt="Conexión física del ESP32" width="500">
+![Flujo de funcionamiento](https://github.com/PabloBoada03/ESP32_AP/blob/main/IoT_AP.png)
 
 ---
 
